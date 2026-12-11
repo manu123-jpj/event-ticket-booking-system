@@ -1,0 +1,6 @@
+{
+  "name": "Event Ticket Booking System",
+  "description": "Full-stack Event Ticket Booking System with Node.js, Express, TypeScript, Prisma, SQLite, Jest, and React.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

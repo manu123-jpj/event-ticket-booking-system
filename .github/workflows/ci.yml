@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Run Prisma migrations
+        env:
+          DATABASE_URL: file:./test.db
+        run: npx prisma migrate deploy
+
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run Jest test suite
+        env:
+          DATABASE_URL: file:./test.db
+          NODE_ENV: test
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build
