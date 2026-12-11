@@ -56,3 +56,5 @@ export function requireRole(...allowedRoles: UserRole[]): RequestHandler {
     next();
   };
 }
+
+export const requireAdmin: RequestHandler = requireRole('ADMIN');
