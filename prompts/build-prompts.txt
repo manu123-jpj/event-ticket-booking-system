@@ -1,0 +1,252 @@
+Tool: Google AI Studio
+
+### Prompt 1
+I'm building a full-stack Event Ticket Booking System using Node.js, TypeScript, Express, Prisma (with SQLite for local dev so it's a real file-based database), Jest + Supertest for TDD, and React + Tailwind CSS for the frontend.
+
+Before writing any business features, help me set up a clean, modular backend project structure following SOLID principles (separating routes, controllers, services, repositories, middlewares, and custom errors, plus separating app.ts from server.ts so Supertest can test the Express app cleanly).
+
+Please provide:
+1. The exact folder layout and package.json setup with TypeScript and Jest configured.
+2. A Prisma schema (`schema.prisma`) with `User` (supporting USER and ADMIN roles), `Event` (with unique `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice`, `seatsAvailable`, and appropriate search indexes), and `Booking` (storing `userId`, `eventId`, `tickets`, `totalPrice` locked at booking time, `status` for confirmed/cancelled, and `bookedAt`).
+3. A minimal Express `app.ts` with a `/health` endpoint and `server.ts`, plus a GitHub Actions CI workflow (`.github/workflows/ci.yml`) that runs Prisma migrations and the Jest test suite on every push.
+
+---
+
+### Prompt 2
+Great, Phase 1 is committed. Now let's build Phase 2 (Authentication & Role-Based Access Control) using strict Test-Driven Development (Red-Green-Refactor).
+
+First, ensure a `prompts/` folder exists at the root of the repository, and save/append this exact prompt (and our full unedited conversation history so far—do NOT summarize or edit any part of it) into `prompts/session-02-auth.md` so our AI usage log stays completely accurate and raw.
+
+Second, before writing any implementation code for auth, write ONLY the failing tests first (the RED phase) covering:
+1. `POST /api/auth/register`:
+   - Registers a new user (hashing the password, never returning the password in the response) and returns 201 with user details and a JWT token.
+   - Supports registering with a role (`USER` by default, or `ADMIN` when specified) and rejects invalid roles or missing/invalid email/password fields with 400.
+   - Rejects duplicate email registration with 409 Conflict.
+2. `POST /api/auth/login`:
+   - Authenticates valid credentials and returns 200 with a JWT token.
+   - Rejects wrong password or non-existent email with 401 Unauthorized.
+3. Auth & Admin Middlewares:
+   - Rejects requests without a valid `Bearer <token>` header with 401 Unauthorized.
+   - Rejects non-admin (`USER`) tokens on admin-only routes with 403 Forbidden, while allowing `ADMIN` tokens.
+
+Give me only the test files (plus the updated `prompts/session-02-auth.md` file) right now so I can run `npm test`, verify the tests fail (Red), and make my failing-test Git commit before implementing the auth code.
+
+---
+
+### Prompt 3
+Before I commit and push my failing auth tests (Red phase), help me do two quick hygiene checks:
+
+1. Append this exact prompt and your complete, unedited response verbatim (do NOT summarize or edit any part of it) to `prompts/session-02-auth.md` inside the root `prompts/` folder.
+
+2. Clean up the repository so it looks completely human-crafted and contains zero AI/IDE scratchpad artifacts:
+   - Remove any hidden agent/IDE config folders or AI summary files if present (such as `.gemini/`, `.idx/`, `.cursor/`, `.claude/`, `.windsurf/`, `GEMINI.md`, `PLAN.md`, `TODO.md`, `WALKTHROUGH.md`, or stray generated `.d.ts` files).
+   - Ensure `.gitignore` properly ignores `node_modules/`, `.env`, `*.db`, `*.db-journal`, and `dist/`, while keeping `.env.example` and `prompts/` tracked.
+   - Verify our SQLite database setup (`DATABASE_URL` in `.env` and `.env.example`, `prisma/schema.prisma`, and ensuring a separate test DB URL is used during `npm test` so tests never wipe or pollute local dev data).
+
+Do NOT implement the auth endpoints yet—keep the failing tests in the Red state so I can push this clean Red commit first.
+
+---
+
+### Prompt 4
+I have pushed the failing auth tests (Red phase) to GitHub. Now let's implement Phase 2 (GREEN & REFACTOR) to make every auth and RBAC test pass:
+
+Implement the Auth & RBAC layers following clean SOLID separation (`server/repositories/auth.repository.ts`, `server/services/auth.service.ts`, `server/controllers/auth.controller.ts`, `server/middlewares/auth.middleware.ts`, and `server/routes/auth.routes.ts`) so `tests/auth.test.ts` and `tests/auth.middleware.test.ts` pass 100%:
+1. Write natural, concise, human-style TypeScript code with clear naming rather than verbose AI-style comments.
+2. Hash passwords securely with `bcryptjs` and never return the password field in API responses.
+3. Sign JWTs containing `userId` and `role` (`USER` or `ADMIN`) using `JWT_SECRET`.
+4. Validate request payloads cleanly (400 for invalid input/role, 409 for duplicate email, 401 for bad credentials or missing/invalid token, 403 for non-admin users on admin routes).
+5. Keep `server/app.ts` and `server/server.ts` cleanly decoupled and verify `npm test` and `npm run typecheck` pass with zero errors.
+
+---
+
+### Prompt 5
+Phase 2 is green and pushed. Now let's build Phase 3 (Events CRUD & Multi-Criteria Search) using strict Test-Driven Development (Red-Green-Refactor).
+
+Before writing any implementation code for events, write ONLY the failing tests first (`tests/events.test.ts`) covering all requirements and edge cases:
+1. Route Protection:
+   - Unauthenticated requests to `/api/events` or `/api/events/search` return 401 Unauthorized.
+   - Non-admin (`USER`) requests to `POST /api/events`, `PUT /api/events/:id`, and `DELETE /api/events/:id` return 403 Forbidden.
+2. `POST /api/events` (Admin only):
+   - Creates an event with `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice`, and `seatsAvailable`, returning 201.
+   - Rejects duplicate `eventCode` with 409 Conflict and a clear error message.
+   - Rejects missing fields, negative `ticketPrice`, or invalid/negative `seatsAvailable` with 400 Bad Request.
+3. `GET /api/events` (Authenticated):
+   - Returns 200 with a list of upcoming events (excluding past events whose `dateTime` has already passed).
+4. `GET /api/events/search` (Authenticated):
+   - Filters accurately by partial/case-insensitive `name`, `venue`, exact/case-insensitive `category`, date range (`startDate` and/or `endDate`), and price range (`minPrice` and/or `maxPrice`), as well as combined filters.
+5. `PUT /api/events/:id` (Admin only):
+   - Updates an existing event's details (200), allows keeping its own `eventCode`, rejects changing `eventCode` to another existing event's code (409), and returns 404 for a non-existent event ID.
+6. `DELETE /api/events/:id` (Admin only):
+   - Deletes an existing event (200/204) and returns 404 for a non-existent event ID.
+
+Give me ONLY `tests/events.test.ts` right now so I can run `npm test`, verify the new tests fail (Red), and make my failing-test Git commit before writing implementation code.
+
+---
+
+### Prompt 6
+I have committed and pushed the failing event tests (Red phase) to GitHub. Now let's implement Phase 3 (GREEN & REFACTOR) to make all 13 event tests pass while keeping our SOLID architecture clean:
+
+Implement `server/repositories/event.repository.ts`, `server/services/event.service.ts`, `server/controllers/event.controller.ts`, and `server/routes/event.routes.ts` (mounted at `/api/events`) so all tests in `tests/events.test.ts` pass 100%:
+1. Protect all `/api/events` routes with `authenticate`, and protect `POST /`, `PUT /:id`, and `DELETE /:id` with `requireAdmin`.
+2. Register `GET /search` BEFORE `/:id` in `event.routes.ts` so Express never treats `"search"` as an event ID parameter.
+3. Enforce unique `eventCode` on both create and update (throwing a 409 Conflict error with a clear message if another event already uses that `eventCode`).
+4. Validate fields cleanly (400 Bad Request for missing fields, invalid dates, negative `ticketPrice`, or invalid/negative `seatsAvailable`; 404 Not Found when updating or deleting a non-existent event).
+5. `GET /api/events` must return only upcoming events (`dateTime > now`), ordered chronologically.
+6. `GET /api/events/search` must filter by optional query params: `name` (partial, case-insensitive), `venue` (partial, case-insensitive), `category` (case-insensitive), `startDate` / `endDate` (date range), and `minPrice` / `maxPrice` (numeric price range).
+7. Verify `npm test` (all 29 tests), `npm run typecheck`, and the Vite build pass with zero errors.
+
+---
+
+### Prompt 7
+Phase 3 is green and pushed. Now let's build Phase 4 (Ticket Booking, Seat Management & Cancellation) using strict Test-Driven Development (Red-Green-Refactor).
+
+Before writing any implementation code for bookings, write ONLY the failing tests first (`tests/bookings.test.ts`) covering every requirement and business rule:
+1. `POST /api/events/:id/book` (Authenticated):
+   - Books valid whole-number tickets (>= 1 and <= seatsAvailable) for an upcoming event, returns 201 with booking record (`userId`, `eventId`, `tickets`, `totalPrice` = ticketPrice * tickets, `bookedAt`, `status: "CONFIRMED"`), and decrements the event's `seatsAvailable`.
+   - Preserves the locked `totalPrice` on existing bookings even if an Admin later updates the event's `ticketPrice`.
+   - Rejects non-integer (e.g., 1.5), zero (0), negative (-2), or non-numeric ticket counts with 400 Bad Request without changing `seatsAvailable`.
+   - Rejects booking more tickets than `seatsAvailable` with 400 Bad Request without changing `seatsAvailable`.
+   - Rejects booking an event whose `dateTime` has already passed with 400 Bad Request.
+   - Returns 404 Not Found if the event does not exist, and 401 if unauthenticated.
+2. `POST /api/events/:id/add-seats` (Admin only):
+   - Adds positive whole-number seats (`{ "seats": 50 }`) to an event, increasing `seatsAvailable` (200).
+   - Rejects non-admin (`USER`) requests with 403 Forbidden, and rejects invalid/non-positive seat counts with 400 Bad Request.
+3. `GET /api/bookings/me` (Authenticated):
+   - Returns 200 with only the currently logged-in user's bookings (including event details), never leaking another user's bookings.
+4. `POST /api/bookings/:id/cancel` (Authenticated):
+   - Cancels a confirmed booking owned by the logged-in user before the event starts, sets `status` to `"CANCELLED"`, and restores the booked tickets back to the event's `seatsAvailable` (200).
+   - Rejects cancelling another user's booking with 403 Forbidden.
+   - Rejects cancelling a booking that is already `"CANCELLED"` (cannot cancel twice) with 400 Bad Request without double-restoring seats.
+   - Rejects cancelling a booking for an event that has already started/passed with 400 Bad Request.
+
+Give me ONLY `tests/bookings.test.ts` right now so I can run `npm test`, verify the new tests fail (Red), and make my failing-test Git commit before implementing the booking code.
+
+---
+
+### Prompt 8
+I have committed and pushed the failing booking tests (Red phase) to GitHub. Now let's implement Phase 4 (GREEN & REFACTOR) to complete the backend API cleanly and atomically:
+
+Implement `server/repositories/booking.repository.ts`, `server/services/booking.service.ts`, `server/controllers/booking.controller.ts`, and `server/routes/booking.routes.ts` (plus wire `POST /api/events/:id/book` and `POST /api/events/:id/add-seats` on the events router and `/api/bookings/me` and `/api/bookings/:id/cancel` on `/api/bookings`) so all 11 tests in `tests/bookings.test.ts` pass 100%:
+1. Use `prisma.$transaction(...)` inside `booking.service.ts` for both `bookTickets` and `cancelBooking` so seat decrements/increments and booking status updates are completely atomic and prevent race-condition overbooking.
+2. Validate `tickets` and `seats` strictly as positive whole integers (`Number.isInteger(n) && n >= 1`), throwing 400 Bad Request for decimals, zero, negative numbers, or non-numeric values.
+3. Enforce all business rules:
+   - Reject booking or cancelling if `event.dateTime <= new Date()` (400 Bad Request).
+   - Reject booking if `tickets > event.seatsAvailable` (400 Bad Request).
+   - Lock `totalPrice = event.ticketPrice * tickets` on the booking record at creation time so subsequent event price updates never change past bookings.
+   - Protect `POST /api/events/:id/add-seats` with `requireAdmin` (403 for `USER`).
+   - Return only the logged-in user's bookings on `GET /api/bookings/me` (ordered newest first, including `event` details).
+   - On `POST /api/bookings/:id/cancel`, verify `booking.userId === req.user.userId` (403 Forbidden if owned by someone else), reject if already `"CANCELLED"` (400 Bad Request), update status to `"CANCELLED"`, and increment `event.seatsAvailable` by `booking.tickets`.
+4. Verify `npm test` (all 40 tests across 5 suites), `npm run typecheck`, and the Vite production build pass with zero errors.
+
+---
+
+### Prompt 9
+Phase 4 is green and pushed—all 41 backend tests pass! Now let's build Phase 5: a database seed script and the complete, polished React + Tailwind CSS Single-Page Application connected to our real backend APIs.
+
+1. Database Seed (`prisma/seed.ts` + `"prisma": { "seed": "tsx prisma/seed.ts" }` in `package.json`):
+   - Create an idempotent seed script (using `upsert` on unique `email` and `eventCode`) that provisions:
+     - Demo Admin (`admin@eventhub.com` / `Admin123!`, role `ADMIN`) and Demo User (`user@eventhub.com` / `User123!`, role `USER`).
+     - 6 diverse upcoming events across categories (`Concert`, `Conference`, `Sports`, `Theater`, `Workshop`) with realistic venues, future dates, ticket prices, and seat counts (including 1 low-seat event and 1 sold-out event with `seatsAvailable: 0` to showcase UI states).
+   - Run the seed against our dev database so upcoming events appear immediately.
+
+2. Complete React + Tailwind CSS Frontend (`src/`):
+   Replace the placeholder backend status card with a clean, responsive, modern Event Ticket Booking application containing all required features:
+   - **Authentication View (Login & Register):**
+     - Clean toggle between Login and Register (supporting Name, Email, Password, and Role selection `USER` or `ADMIN`), plus 1-click "Fill Demo User" / "Fill Demo Admin" buttons for quick testing.
+     - Persist JWT token and user profile (`id`, `name`, `email`, `role`) in `localStorage` and attach `Authorization: Bearer <token>` to all API calls (auto-logging out on 401).
+   - **Top Navigation Bar:**
+     - Shows brand logo, navigation tabs (**Upcoming Events**, **My Bookings**, and **Admin Panel** visible only when `user.role === 'ADMIN'`), user role badge, and Logout button.
+   - **Upcoming Events Dashboard & Multi-Criteria Search:**
+     - Search & filter bar wired to `GET /api/events/search` supporting `name`, `venue`, `category`, date range (`startDate`, `endDate`), and price range (`minPrice`, `maxPrice`), with a "Reset Filters" button.
+     - Event cards showing `eventCode`, `name`, `category` badge, `venue`, formatted `dateTime`, `ticketPrice`, and `seatsAvailable` badge.
+     - **"Book" button on each event:** Opens a clean booking modal/drawer letting the user pick ticket quantity (`1` up to `seatsAvailable`), showing live calculated total price, and calling `POST /api/events/:id/book`. Automatically disabled (with clear "Sold Out" or "Event Started" label) when `seatsAvailable === 0` or `dateTime <= now`.
+   - **My Bookings Page:**
+     - Fetches `GET /api/bookings/me` and displays each booking's event name, event code, venue, date/time, tickets booked, locked `totalPrice`, `bookedAt` timestamp, and status badge (`CONFIRMED` or `CANCELLED`).
+     - **"Cancel" button** on `CONFIRMED` bookings whose event has not yet started, calling `POST /api/bookings/:id/cancel` with confirmation feedback and refreshing seat counts.
+   - **Admin Management View (Admin Only):**
+     - **Create Event Form** (`POST /api/events`) with `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice`, and `seatsAvailable`.
+     - **Manage Events Table/Cards** with inline/modal **Edit Event** (`PUT /api/events/:id`), **Add Seats** quick action (`POST /api/events/:id/add-seats`), and **Delete Event** (`DELETE /api/events/:id`).
+   - Clear toast/banner notifications for success and API error messages (such as duplicate `eventCode` or insufficient seats).
+
+3. Verify `npm run typecheck`, `npm test` (41/41 tests), and `npm run build` all pass with zero errors.
+
+---
+
+### Prompt 10
+Phase 4 is green and pushed—all 41 backend tests pass! Now let's build Phase 5: a database seed script and a polished, distinctive React + Tailwind CSS Single-Page Application connected to our real backend APIs.
+
+1. Database Seed (`prisma/seed.ts` + `"prisma": { "seed": "tsx prisma/seed.ts" }` in `package.json`):
+   - Create an idempotent seed script (using `upsert` on unique `email` and `eventCode`) that provisions:
+     - Demo Admin (`admin@eventhub.com` / `Admin123!`, role `ADMIN`) and Demo User (`user@eventhub.com` / `User123!`, role `USER`).
+     - 6 diverse upcoming events across categories (`Concert`, `Conference`, `Sports`, `Theater`, `Workshop`) with realistic venues, future dates, ticket prices, and seat counts (including 1 low-seat event with 4 seats left and 1 sold-out event with `seatsAvailable: 0` to showcase UI states).
+   - Run the seed against our dev database so upcoming events appear immediately.
+
+2. Complete React + Tailwind CSS Frontend (`src/`):
+   Replace the placeholder backend status card with a clean, crisp, modern editorial Event Ticket Booking app (**StagePass** — *"Curated Live Experiences, Instant Seat Lock"*) using a clean light slate background, crisp white cards with subtle borders, deep indigo primary actions, and emerald/amber/rose status accents. Include all required assessment features plus these signature touches:
+
+   - **Authentication View (Login & Register):**
+     - Clean split-card layout with toggle between Login and Register (Name, Email, Password, and Role selector `USER` or `ADMIN`), plus 1-click **"Fill Demo User"** and **"Fill Demo Admin"** buttons for instant testing.
+     - Persist JWT token and user profile (`id`, `name`, `email`, `role`) in `localStorage` and attach `Authorization: Bearer <token>` to all API requests (auto-logging out on 401).
+
+   - **Top Navigation Bar:**
+     - Brand mark (**StagePass**), navigation tabs (**Upcoming Events**, **My Bookings** with active booking count pill, and **Admin Panel** visible only when `user.role === 'ADMIN'`), user name + role badge, and Logout button.
+
+   - **Personalized Hero Banner & Live Countdown:**
+     - Greets the logged-in user by name (`Welcome back, <Name>`) and dynamically checks their confirmed bookings from `GET /api/bookings/me`: if they have an upcoming confirmed booking, shows a sleek **Next Event Countdown** widget (days, hours, minutes ticking live) for their soonest event; otherwise shows a quick stats summary of available upcoming events and open seats.
+
+   - **Quick Category Pills + Multi-Criteria Search Bar (`GET /api/events/search`):**
+     - One-click **Category Filter Pills** (`All`, `Concert`, `Conference`, `Sports`, `Theater`, `Workshop`) that filter immediately, paired with an expandable/clean search bar for `name`, `venue`, date range (`startDate`, `endDate`), and price range (`minPrice`, `maxPrice`), plus a **"Reset Filters"** button.
+
+   - **Event Cards with Interactive Seat-Availability Progress Bars:**
+     - Each event card displays `eventCode` monospace tag, `category` pill, `name`, `venue`, formatted `dateTime`, `ticketPrice`, and a **visual seat-availability progress bar** (turning amber when fewer than 10 seats remain with a `"Filling Fast"` badge, or rose when `0` seats remain).
+     - **"Book" button on each event:** Opens a sleek booking modal letting the user select ticket quantity (`1` up to `seatsAvailable`) with `+/-` stepper buttons, live total calculation (`ticketPrice × tickets`), and calls `POST /api/events/:id/book`. Automatically disabled (`"Sold Out"` or `"Event Started"`) when `seatsAvailable === 0` or `dateTime <= now`.
+
+   - **My Bookings Page + Interactive Digital E-Ticket Pass Preview:**
+     - Fetches `GET /api/bookings/me` and renders each booking with event details, tickets booked, locked `totalPrice`, `bookedAt` timestamp, and `CONFIRMED` / `CANCELLED` status badge.
+     - **"View E-Ticket" button** on confirmed bookings that opens a clean, printable/styled **Digital Boarding-Pass Style Ticket Modal** (showing booking reference ID, `eventCode`, attendee name, venue, date/time, seat count, and a stylized barcode/QR visual).
+     - **"Cancel" button** on `CONFIRMED` bookings whose event has not yet started, calling `POST /api/bookings/:id/cancel` and refreshing bookings & seat counts.
+
+   - **Admin Management Panel (Admin Only):**
+     - **Create Event Form** (`POST /api/events`) with `eventCode`, `name`, `venue`, `category`, `dateTime`, `ticketPrice`, and `seatsAvailable`.
+     - **Manage Events List** with inline/modal **Edit Event** (`PUT /api/events/:id`), quick **+ Add Seats** control (`POST /api/events/:id/add-seats`), and **Delete Event** (`DELETE /api/events/:id`).
+
+   - Clean toast notifications for all success and API error responses.
+
+3. Verify `npm run typecheck`, `npm test` (41/41 tests), and `npm run build` all pass with zero errors.
+
+---
+
+### Prompt 11
+GitHub Actions failed at `actions/setup-node@v4` with: `Error: Dependencies lock file is not found... Supported file patterns: package-lock.json`.
+
+Please fix this cleanly:
+1. Check `.gitignore` to ensure `package-lock.json` is NOT ignored.
+2. Run `npm install` (or `npm install --package-lock-only`) so `package-lock.json` is generated and up to date at the project root.
+3. Also verify `.github/workflows/` runs `npm ci` (or `npm install`), `npx prisma generate`, `npm run typecheck`, `npm test`, and `npm run build` cleanly.
+
+---
+
+### Prompt 12
+Let's complete the final documentation and prompt archive cleanly so the repository is 100% ready for assessment review.
+
+1. Create `README.md` at the repository root with:
+   - **StagePass — Event Ticket Booking System:** Overview of Role-Based Auth (`USER` / `ADMIN`), Event Management & Multi-Criteria Search, Atomic Ticket Booking & Cancellation with locked pricing, Digital E-Ticket Boarding Pass, and Admin Dashboard.
+   - **Human-Led Engineering, Strict TDD & Responsible AI Workflow:**
+     - Built iteratively under developer architectural direction: designing the Prisma schema, enforcing layered SOLID boundaries (`Routes -> Controllers -> Services -> Repositories -> Prisma`), manually testing and verifying every REST endpoint and UI flow, and resolving CI/dependency issues.
+     - **Strict Red-Green-Refactor TDD:** All 41 tests across 5 suites (`health`, `auth`, `auth.middleware`, `events`, `bookings`) written and committed failing first (`Red`) before implementing minimal passing code (`Green`) against an isolated `test.db`.
+     - **Responsible AI Usage:** Transparently used Gemini and Google AI Studio under human review, with granular Git commits, `Co-authored-by` trailers, and raw unedited session logs archived in `prompts/`.
+   - **Tech Stack:** Node.js, Express, TypeScript, Prisma ORM, SQLite, React, Tailwind CSS, Vite, Jest, Supertest, GitHub Actions CI.
+   - **Quick Setup & Run Guide:** `npm install`, `.env` (`DATABASE_URL`, `JWT_SECRET`), `npx prisma migrate dev`, `npx prisma db seed`, `npm run dev`.
+   - **Demo Accounts:** `admin@eventhub.com` / `Admin123!` (`ADMIN`) and `user@eventhub.com` / `User123!` (`USER`).
+   - **Verification Commands:** `npm test`, `npm run typecheck`, `npm run build`.
+   - **Complete REST API Reference Table:** Every `/api/auth`, `/api/events`, and `/api/bookings` endpoint with method, auth/role rule, and description.
+
+2. Create `prompts/google-ai-studio-session.txt`:
+   - Line 1: `Tool: Google AI Studio`
+   - Below that, paste the exact, verbatim prompts I sent you across this session in chronological order without altering or fabricating anything.
+
+3. Create `prompts/gemini-planning-session.txt`:
+   - Line 1: `Tool: Gemini`
+   - Leave a blank line below it so I can paste the raw copy of my Gemini chat directly.
+
+4. Run `npm run typecheck` and `npm test` to confirm all 41 tests still pass with zero issues.

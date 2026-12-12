@@ -3,6 +3,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { AuthView } from './components/AuthView';
 import { ETicketModal } from './components/ETicketModal';
 import { EventsDashboard } from './components/EventsDashboard';
+import { FireCursorCanvas } from './components/FireCursorCanvas';
 import { HeroBanner } from './components/HeroBanner';
 import { MyBookingsView } from './components/MyBookingsView';
 import { Navbar } from './components/Navbar';
@@ -24,9 +25,23 @@ import type {
   UserProfile,
 } from './types/api';
 
+function StageBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
+    >
+      <div className="stage-orb-a absolute -top-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-fuchsia-600/20 blur-3xl" />
+      <div className="stage-orb-b absolute top-1/3 -right-32 h-[30rem] w-[30rem] rounded-full bg-amber-500/15 blur-3xl" />
+      <div className="stage-orb-a absolute -bottom-44 left-1/3 h-[26rem] w-[26rem] rounded-full bg-violet-600/20 blur-3xl" />
+    </div>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(() => getStoredSession()?.user ?? null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('events');
+  const [emberEnabled, setEmberEnabled] = useState(true);
 
   const [events, setEvents] = useState<EventItem[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -132,72 +147,74 @@ export default function App() {
 
   const activeBookingsCount = bookings.filter((b) => b.status === 'CONFIRMED').length;
 
-  if (!user) {
-    return (
-      <>
-        <ToastBanner toasts={toasts} onDismiss={dismissToast} />
-        <AuthView onAuthenticated={handleAuthenticated} onNotify={notify} />
-      </>
-    );
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="relative min-h-screen bg-[#090B14] text-slate-100">
+      <StageBackdrop />
+      <FireCursorCanvas enabled={emberEnabled} />
       <ToastBanner toasts={toasts} onDismiss={dismissToast} />
-      <Navbar
-        user={user}
-        activeTab={activeTab}
-        activeBookingsCount={activeBookingsCount}
-        onSelectTab={(tab) => {
-          if (tab === 'admin' && user.role !== 'ADMIN') return;
-          setActiveTab(tab);
-        }}
-        onLogout={handleLogout}
-      />
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 print:hidden">
-        {activeTab === 'events' && (
-          <>
-            <HeroBanner
-              user={user}
-              events={events}
-              bookings={bookings}
-              onViewTicket={(booking) => setActiveTicket(booking)}
-              onGoToBookings={() => setActiveTab('bookings')}
-            />
-            <EventsDashboard
-              events={events}
-              loading={eventsLoading}
-              onSearch={handleSearch}
-              onReset={loadUpcomingEvents}
-              onBookingComplete={refreshAll}
-              onNotify={notify}
-            />
-          </>
-        )}
-
-        {activeTab === 'bookings' && (
-          <MyBookingsView
-            bookings={bookings}
-            loading={bookingsLoading}
-            onRefresh={refreshAll}
-            onBrowseEvents={() => setActiveTab('events')}
-            onViewTicket={(booking) => setActiveTicket(booking)}
-            onNotify={notify}
+      {!user ? (
+        <AuthView onAuthenticated={handleAuthenticated} onNotify={notify} />
+      ) : (
+        <div className="relative z-10">
+          <Navbar
+            user={user}
+            activeTab={activeTab}
+            activeBookingsCount={activeBookingsCount}
+            emberEnabled={emberEnabled}
+            onToggleEmber={() => setEmberEnabled((prev) => !prev)}
+            onSelectTab={(tab) => {
+              if (tab === 'admin' && user.role !== 'ADMIN') return;
+              setActiveTab(tab);
+            }}
+            onLogout={handleLogout}
           />
-        )}
 
-        {activeTab === 'admin' && user.role === 'ADMIN' && (
-          <AdminPanel onEventsMutated={refreshAll} onNotify={notify} />
-        )}
-      </main>
+          <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 print:hidden">
+            {activeTab === 'events' && (
+              <>
+                <HeroBanner
+                  user={user}
+                  events={events}
+                  bookings={bookings}
+                  onViewTicket={(booking) => setActiveTicket(booking)}
+                  onGoToBookings={() => setActiveTab('bookings')}
+                />
+                <EventsDashboard
+                  events={events}
+                  loading={eventsLoading}
+                  onSearch={handleSearch}
+                  onReset={loadUpcomingEvents}
+                  onBookingComplete={refreshAll}
+                  onNotify={notify}
+                />
+              </>
+            )}
 
-      {activeTicket && (
-        <ETicketModal
-          booking={activeTicket}
-          user={user}
-          onClose={() => setActiveTicket(null)}
-        />
+            {activeTab === 'bookings' && (
+              <MyBookingsView
+                bookings={bookings}
+                loading={bookingsLoading}
+                onRefresh={refreshAll}
+                onBrowseEvents={() => setActiveTab('events')}
+                onViewTicket={(booking) => setActiveTicket(booking)}
+                onNotify={notify}
+              />
+            )}
+
+            {activeTab === 'admin' && user.role === 'ADMIN' && (
+              <AdminPanel onEventsMutated={refreshAll} onNotify={notify} />
+            )}
+          </main>
+
+          {activeTicket && (
+            <ETicketModal
+              booking={activeTicket}
+              user={user}
+              onClose={() => setActiveTicket(null)}
+            />
+          )}
+        </div>
       )}
     </div>
   );

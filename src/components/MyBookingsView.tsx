@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CalendarClock, QrCode, TicketCheck } from 'lucide-react';
+import { motion } from 'motion/react';
 import { api, ApiClientError } from '../lib/api';
 import { formatCurrency, formatDateTime } from '../lib/format';
 import type { BookingItem } from '../types/api';
@@ -46,12 +47,12 @@ export function MyBookingsView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Bookings</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-bold tracking-tight text-white">My Bookings</h1>
+          <p className="mt-1 text-sm text-slate-300">
             Access your digital e-tickets, locked purchase totals, and manage upcoming reservations.
           </p>
         </div>
-        <p className="font-mono text-sm font-medium text-slate-600 tabular-nums">
+        <p className="font-mono text-sm font-medium text-slate-400 tabular-nums">
           {bookings.length} booking{bookings.length === 1 ? '' : 's'}
         </p>
       </div>
@@ -61,30 +62,39 @@ export function MyBookingsView({
           {[1, 2, 3].map((item) => (
             <div
               key={item}
-              className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white"
+              className="h-24 animate-pulse rounded-2xl border border-white/10 bg-slate-900/60"
             />
           ))}
         </div>
       ) : bookings.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <TicketCheck className="mx-auto h-8 w-8 text-slate-400" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900">No bookings yet</h2>
-          <p className="mt-1 text-sm text-slate-600">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-white/10 bg-slate-900/75 p-12 text-center backdrop-blur-md"
+        >
+          <TicketCheck className="mx-auto h-8 w-8 text-amber-300" />
+          <h2 className="mt-3 text-base font-semibold text-white">No bookings yet</h2>
+          <p className="mt-1 text-sm text-slate-400">
             Explore upcoming events and reserve your first seats.
           </p>
           <button
             type="button"
             onClick={onBrowseEvents}
-            className="mt-5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="mt-5 rounded-lg bg-gradient-to-r from-fuchsia-600 to-amber-500 px-5 py-2 text-sm font-semibold text-white shadow-md shadow-fuchsia-600/20 transition-all hover:brightness-110 active:scale-95"
           >
             Browse Upcoming Events
           </button>
-        </div>
+        </motion.div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 280, damping: 24 }}
+          className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/75 shadow-xl shadow-black/30 backdrop-blur-md"
+        >
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
+            <table className="min-w-full divide-y divide-white/10 text-left text-sm">
+              <thead className="bg-slate-950/60 text-xs font-semibold text-slate-300">
                 <tr>
                   <th className="px-5 py-3.5">Event</th>
                   <th className="px-5 py-3.5">Venue &amp; Schedule</th>
@@ -95,8 +105,8 @@ export function MyBookingsView({
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {bookings.map((booking) => {
+              <tbody className="divide-y divide-white/5">
+                {bookings.map((booking, index) => {
                   const isConfirmed = booking.status === 'CONFIRMED';
                   const eventStarted = new Date(booking.event.dateTime).getTime() <= nowMs;
                   const canCancel = isConfirmed && !eventStarted;
@@ -104,35 +114,41 @@ export function MyBookingsView({
                   const isCancelling = cancellingId === booking.id;
 
                   return (
-                    <tr key={booking.id} className="hover:bg-slate-50/70">
+                    <motion.tr
+                      key={booking.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2, delay: Math.min(index * 0.04, 0.25) }}
+                      className="transition-colors hover:bg-white/[0.03]"
+                    >
                       <td className="px-5 py-4 align-top">
-                        <p className="font-semibold text-slate-900">{booking.event.name}</p>
-                        <p className="mt-0.5 font-mono text-xs text-slate-500">
+                        <p className="font-semibold text-white">{booking.event.name}</p>
+                        <p className="mt-0.5 font-mono text-xs text-slate-400">
                           {booking.event.eventCode} · {booking.event.category}
                         </p>
                       </td>
-                      <td className="px-5 py-4 align-top text-slate-600">
-                        <p className="text-slate-800">{booking.event.venue}</p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 tabular-nums">
-                          <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
+                      <td className="px-5 py-4 align-top text-slate-300">
+                        <p className="text-slate-100">{booking.event.venue}</p>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400 tabular-nums">
+                          <CalendarClock className="h-3.5 w-3.5 text-amber-400/80" />
                           {formatDateTime(booking.event.dateTime)}
                         </p>
                       </td>
-                      <td className="px-5 py-4 align-top text-right font-mono font-medium text-slate-900 tabular-nums">
+                      <td className="px-5 py-4 align-top text-right font-mono font-medium text-white tabular-nums">
                         {booking.tickets}
                       </td>
-                      <td className="px-5 py-4 align-top text-right font-mono font-semibold text-slate-900 tabular-nums">
+                      <td className="px-5 py-4 align-top text-right font-mono font-semibold text-amber-300 tabular-nums">
                         {formatCurrency(booking.totalPrice)}
                       </td>
-                      <td className="px-5 py-4 align-top text-xs text-slate-600 tabular-nums">
+                      <td className="px-5 py-4 align-top text-xs text-slate-400 tabular-nums">
                         {formatDateTime(booking.bookedAt)}
                       </td>
                       <td className="px-5 py-4 align-top">
                         <span
                           className={`inline-block rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
                             isConfirmed
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : 'border-rose-200 bg-rose-50 text-rose-700'
+                              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                              : 'border-rose-400/40 bg-rose-500/15 text-rose-300'
                           }`}
                         >
                           {booking.status}
@@ -144,7 +160,7 @@ export function MyBookingsView({
                             <button
                               type="button"
                               onClick={() => onViewTicket(booking)}
-                              className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 whitespace-nowrap"
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-all hover:bg-amber-500/25 active:scale-95 whitespace-nowrap"
                             >
                               <QrCode className="h-3.5 w-3.5" />
                               View E-Ticket
@@ -158,7 +174,7 @@ export function MyBookingsView({
                                   type="button"
                                   disabled={isCancelling}
                                   onClick={() => handleCancel(booking.id)}
-                                  className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60 whitespace-nowrap"
+                                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60 whitespace-nowrap"
                                 >
                                   {isCancelling ? 'Cancelling...' : 'Confirm Cancel'}
                                 </button>
@@ -166,7 +182,7 @@ export function MyBookingsView({
                                   type="button"
                                   disabled={isCancelling}
                                   onClick={() => setConfirmingId(null)}
-                                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                                  className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 whitespace-nowrap"
                                 >
                                   Keep
                                 </button>
@@ -175,23 +191,23 @@ export function MyBookingsView({
                               <button
                                 type="button"
                                 onClick={() => setConfirmingId(booking.id)}
-                                className="rounded-md border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 whitespace-nowrap"
+                                className="rounded-lg border border-rose-400/35 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-all hover:bg-rose-500/20 active:scale-95 whitespace-nowrap"
                               >
                                 Cancel
                               </button>
                             )
                           ) : !isConfirmed ? null : (
-                            <span className="text-xs text-slate-400">Event started</span>
+                            <span className="text-xs text-slate-500">Event started</span>
                           )}
                         </div>
                       </td>
-                    </tr>
+                    </motion.tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
-        </div>
+        </motion.div>
       )}
     </div>
   );

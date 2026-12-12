@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, QrCode, Ticket } from 'lucide-react';
+import { motion } from 'motion/react';
 import { formatDateTime } from '../lib/format';
 import type { BookingItem, EventItem, UserProfile } from '../types/api';
 
@@ -57,29 +58,39 @@ export function HeroBanner({
   const totalOpenSeats = events.reduce((sum, event) => sum + event.seatsAvailable, 0);
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    <motion.section
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="relative overflow-hidden rounded-2xl border border-white/10 bg-slate-900/75 p-6 sm:p-8 shadow-xl shadow-black/30 backdrop-blur-xl"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full bg-gradient-to-br from-fuchsia-500/20 to-amber-500/15 blur-3xl"
+      />
+
+      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+          <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">
             StagePass · Curated Live Experiences
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl text-balance">
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl text-balance">
             Welcome back, {user.name}
           </h1>
-          <p className="text-sm text-slate-600 max-w-2xl">
-            Instant seat lock on every booking. Browse live schedules, filter by venue or price, and manage your digital passes.
+          <p className="text-sm text-slate-300 max-w-2xl">
+            Instant seat lock on every booking. Browse live schedules, filter by venue or price, and access your digital passes.
           </p>
         </div>
 
         {nextBooking ? (
-          <div className="flex flex-col gap-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-5 sm:flex-row sm:items-center lg:min-w-[430px] lg:justify-between">
+          <div className="flex flex-col gap-4 rounded-xl border border-amber-400/25 bg-slate-950/75 p-5 sm:flex-row sm:items-center lg:min-w-[440px] lg:justify-between">
             <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                 <CalendarClock className="h-3.5 w-3.5" />
                 <span>Next Event Countdown</span>
               </div>
-              <p className="text-sm font-bold text-slate-900">{nextBooking.event.name}</p>
-              <p className="text-xs text-slate-600 tabular-nums">
+              <p className="text-sm font-bold text-white">{nextBooking.event.name}</p>
+              <p className="text-xs text-slate-400 tabular-nums">
                 {nextBooking.event.venue} · {formatDateTime(nextBooking.event.dateTime)}
               </p>
             </div>
@@ -92,21 +103,21 @@ export function HeroBanner({
                 );
                 return (
                   <div className="flex items-center gap-2 font-mono tabular-nums">
-                    <div className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-center">
-                      <p className="text-base font-bold text-slate-900 leading-none">{days}</p>
-                      <p className="mt-1 text-[10px] font-medium text-slate-500">DAYS</p>
+                    <div className="rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-center">
+                      <p className="text-base font-bold text-white leading-none">{days}</p>
+                      <p className="mt-1 text-[10px] font-medium text-slate-400">DAYS</p>
                     </div>
-                    <div className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-center">
-                      <p className="text-base font-bold text-slate-900 leading-none">
+                    <div className="rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-center">
+                      <p className="text-base font-bold text-white leading-none">
                         {String(hours).padStart(2, '0')}
                       </p>
-                      <p className="mt-1 text-[10px] font-medium text-slate-500">HRS</p>
+                      <p className="mt-1 text-[10px] font-medium text-slate-400">HRS</p>
                     </div>
-                    <div className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-center">
-                      <p className="text-base font-bold text-slate-900 leading-none">
+                    <div className="rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-center">
+                      <p className="text-base font-bold text-amber-300 leading-none">
                         {String(minutes).padStart(2, '0')}
                       </p>
-                      <p className="mt-1 text-[10px] font-medium text-slate-500">MIN</p>
+                      <p className="mt-1 text-[10px] font-medium text-slate-400">MIN</p>
                     </div>
                   </div>
                 );
@@ -115,7 +126,7 @@ export function HeroBanner({
               <button
                 type="button"
                 onClick={() => onViewTicket(nextBooking)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-fuchsia-600 to-amber-500 px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-fuchsia-500/20 transition-all hover:brightness-110 active:scale-95 whitespace-nowrap shrink-0"
               >
                 <QrCode className="h-3.5 w-3.5" />
                 E-Ticket
@@ -123,16 +134,16 @@ export function HeroBanner({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-6">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-3.5">
-              <p className="text-xs font-medium text-slate-500">Upcoming Events</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+          <div className="grid grid-cols-2 gap-4 sm:flex sm:items-center sm:gap-5">
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 px-5 py-3.5">
+              <p className="text-xs font-medium text-slate-400">Upcoming Events</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
                 {events.length}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-3.5">
-              <p className="text-xs font-medium text-slate-500">Open Seats</p>
-              <p className="mt-1 font-mono text-2xl font-bold text-indigo-700 tabular-nums">
+            <div className="rounded-xl border border-white/10 bg-slate-950/70 px-5 py-3.5">
+              <p className="text-xs font-medium text-slate-400">Open Seats</p>
+              <p className="mt-1 font-mono text-2xl font-bold text-amber-300 tabular-nums">
                 {totalOpenSeats.toLocaleString()}
               </p>
             </div>
@@ -140,15 +151,15 @@ export function HeroBanner({
               <button
                 type="button"
                 onClick={onGoToBookings}
-                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/10 whitespace-nowrap shrink-0"
               >
-                <Ticket className="h-3.5 w-3.5 text-indigo-600" />
+                <Ticket className="h-3.5 w-3.5 text-amber-300" />
                 View History
               </button>
             )}
           </div>
         )}
       </div>
-    </section>
+    </motion.section>
   );
 }
