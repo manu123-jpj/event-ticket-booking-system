@@ -1,107 +1,204 @@
-import { useEffect, useState } from 'react';
-import { CheckCircle2, Database, Layers, Server, ShieldCheck } from 'lucide-react';
-
-interface HealthResponse {
-  status: 'ok' | 'degraded';
-  service: string;
-  database: 'connected' | 'disconnected';
-  timestamp: string;
-  uptimeSeconds: number;
-}
+import { useCallback, useEffect, useState } from 'react';
+import { AdminPanel } from './components/AdminPanel';
+import { AuthView } from './components/AuthView';
+import { ETicketModal } from './components/ETicketModal';
+import { EventsDashboard } from './components/EventsDashboard';
+import { HeroBanner } from './components/HeroBanner';
+import { MyBookingsView } from './components/MyBookingsView';
+import { Navbar } from './components/Navbar';
+import { ToastBanner } from './components/ToastBanner';
+import {
+  api,
+  ApiClientError,
+  clearSession,
+  getStoredSession,
+  saveSession,
+  setUnauthorizedHandler,
+} from './lib/api';
+import type {
+  ActiveTab,
+  BookingItem,
+  EventItem,
+  SearchFilters,
+  ToastMessage,
+  UserProfile,
+} from './types/api';
 
 export default function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [user, setUser] = useState<UserProfile | null>(() => getStoredSession()?.user ?? null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('events');
 
-  useEffect(() => {
-    let active = true;
-    fetch('/health')
-      .then(async (res) => {
-        const data = (await res.json()) as HealthResponse;
-        if (active) {
-          setHealth(data);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setError('Unable to reach /health endpoint');
-        }
-      });
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
 
-    return () => {
-      active = false;
-    };
+  const [bookings, setBookings] = useState<BookingItem[]>([]);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+
+  const [activeTicket, setActiveTicket] = useState<BookingItem | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const notify = useCallback(
+    (type: 'success' | 'error', message: string) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, type, message }]);
+      window.setTimeout(() => {
+        dismissToast(id);
+      }, 4500);
+    },
+    [dismissToast],
+  );
+
+  const handleLogout = useCallback(() => {
+    clearSession();
+    setUser(null);
+    setEvents([]);
+    setBookings([]);
+    setActiveTicket(null);
+    setActiveTab('events');
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      handleLogout();
+      notify('error', 'Your session expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [handleLogout, notify]);
+
+  const loadUpcomingEvents = useCallback(async () => {
+    setEventsLoading(true);
+    try {
+      const list = await api.fetchUpcomingEvents();
+      setEvents(list);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status !== 401) {
+        notify('error', error.message);
+      }
+    } finally {
+      setEventsLoading(false);
+    }
+  }, [notify]);
+
+  const loadBookings = useCallback(async () => {
+    setBookingsLoading(true);
+    try {
+      const list = await api.fetchMyBookings();
+      setBookings(list);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status !== 401) {
+        notify('error', error.message);
+      }
+    } finally {
+      setBookingsLoading(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    if (!user) return;
+    void loadUpcomingEvents();
+    void loadBookings();
+  }, [user, loadUpcomingEvents, loadBookings]);
+
+  const handleAuthenticated = (token: string, profile: UserProfile) => {
+    saveSession(token, profile);
+    setUser(profile);
+    setActiveTab('events');
+  };
+
+  const handleSearch = async (filters: SearchFilters) => {
+    const hasFilter = Object.values(filters).some((value) => value.trim() !== '');
+    setEventsLoading(true);
+    try {
+      const list = hasFilter
+        ? await api.searchEvents(filters)
+        : await api.fetchUpcomingEvents();
+      setEvents(list);
+    } catch (error) {
+      const message =
+        error instanceof ApiClientError ? error.message : 'Unable to search events';
+      notify('error', message);
+    } finally {
+      setEventsLoading(false);
+    }
+  };
+
+  const refreshAll = async () => {
+    await Promise.all([loadUpcomingEvents(), loadBookings()]);
+  };
+
+  const activeBookingsCount = bookings.filter((b) => b.status === 'CONFIRMED').length;
+
+  if (!user) {
+    return (
+      <>
+        <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+        <AuthView onAuthenticated={handleAuthenticated} onNotify={notify} />
+      </>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-6">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-indigo-400">
-              Backend Foundation
-            </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-              Event Ticket Booking System
-            </h1>
-          </div>
-          <span
-            className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${
-              health?.status === 'ok'
-                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {error ? 'Offline' : health ? `API ${health.status.toUpperCase()}` : 'Checking...'}
-          </span>
-        </div>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <ToastBanner toasts={toasts} onDismiss={dismissToast} />
+      <Navbar
+        user={user}
+        activeTab={activeTab}
+        activeBookingsCount={activeBookingsCount}
+        onSelectTab={(tab) => {
+          if (tab === 'admin' && user.role !== 'ADMIN') return;
+          setActiveTab(tab);
+        }}
+        onLogout={handleLogout}
+      />
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
-              <Server className="h-4 w-4 text-indigo-400" />
-              Express + SOLID Layers
-            </div>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Routes, controllers, services, repositories, middlewares, and custom errors separated from server startup.
-            </p>
-          </div>
+      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8 print:hidden">
+        {activeTab === 'events' && (
+          <>
+            <HeroBanner
+              user={user}
+              events={events}
+              bookings={bookings}
+              onViewTicket={(booking) => setActiveTicket(booking)}
+              onGoToBookings={() => setActiveTab('bookings')}
+            />
+            <EventsDashboard
+              events={events}
+              loading={eventsLoading}
+              onSearch={handleSearch}
+              onReset={loadUpcomingEvents}
+              onBookingComplete={refreshAll}
+              onNotify={notify}
+            />
+          </>
+        )}
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
-              <Database className="h-4 w-4 text-emerald-400" />
-              Prisma + SQLite
-            </div>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Database status:{' '}
-              <span className="font-mono text-slate-200">
-                {error ? 'unreachable' : health?.database ?? 'checking...'}
-              </span>
-            </p>
-          </div>
+        {activeTab === 'bookings' && (
+          <MyBookingsView
+            bookings={bookings}
+            loading={bookingsLoading}
+            onRefresh={refreshAll}
+            onBrowseEvents={() => setActiveTab('events')}
+            onViewTicket={(booking) => setActiveTicket(booking)}
+            onNotify={notify}
+          />
+        )}
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
-              <Layers className="h-4 w-4 text-sky-400" />
-              Models Provisioned
-            </div>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              User (USER / ADMIN), Event (indexed search &amp; seats), and Booking (price lock &amp; status).
-            </p>
-          </div>
+        {activeTab === 'admin' && user.role === 'ADMIN' && (
+          <AdminPanel onEventsMutated={refreshAll} onNotify={notify} />
+        )}
+      </main>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-300">
-              <ShieldCheck className="h-4 w-4 text-violet-400" />
-              TDD &amp; CI Ready
-            </div>
-            <p className="mt-2 text-xs text-slate-400 leading-relaxed">
-              Jest + Supertest configured against <code className="text-slate-300">server/app.ts</code> and GitHub Actions workflow ready.
-            </p>
-          </div>
-        </div>
-      </div>
+      {activeTicket && (
+        <ETicketModal
+          booking={activeTicket}
+          user={user}
+          onClose={() => setActiveTicket(null)}
+        />
+      )}
     </div>
   );
 }
